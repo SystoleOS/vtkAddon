@@ -160,8 +160,25 @@ macro(vtkMacroKitPythonWrap)
 
   if(VTK_WRAP_PYTHON AND BUILD_SHARED_LIBS)
 
-    # Tell vtkWrapPython.cmake to set VTK_PYTHON_LIBRARIES for us.
-    set(VTK_WRAP_PYTHON_FIND_LIBS 1)
+    # Prefer the CMake Python3 targets (CMake >= 3.12) over the legacy
+    # PythonLibs approach.  find_package(PythonLibs) was removed in CMake
+    # 3.27, so when Python3::Python is already available we derive
+    # VTK_PYTHON_LIBRARIES from it and skip the VTK_WRAP_PYTHON_FIND_LIBS
+    # discovery step.
+    if(TARGET Python3::Python)
+      if(NOT DEFINED PYTHON_LIBRARY OR "${PYTHON_LIBRARY}" STREQUAL "")
+        set(PYTHON_LIBRARY Python3::Python)
+      endif()
+      if(NOT DEFINED PYTHON_INCLUDE_DIRS OR "${PYTHON_INCLUDE_DIRS}" STREQUAL "")
+        get_target_property(PYTHON_INCLUDE_DIRS
+          Python3::Python INTERFACE_INCLUDE_DIRECTORIES)
+      endif()
+      set(VTK_PYTHON_LIBRARIES Python3::Python)
+      set(VTK_WRAP_PYTHON_FIND_LIBS 0)
+    else()
+      # Fall back: ask vtkWrapPython.cmake to find PythonLibs for us.
+      set(VTK_WRAP_PYTHON_FIND_LIBS 1)
+    endif()
     include(vtkWrapPython)
 
     set(TMP_WRAP_FILES ${MY_KIT_SRCS} ${MY_KIT_WRAP_HEADERS})
